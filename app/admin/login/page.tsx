@@ -1,0 +1,143 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
+
+export default function AdminLoginPage() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [formData, setFormData] = useState({
+    email: "",
+    password: "",
+  });
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    try {
+      const result = await signIn("credentials", {
+        email: formData.email,
+        password: formData.password,
+        redirect: false,
+      });
+
+      if (result?.error) {
+        setError(result.error || "Invalid credentials");
+        return;
+      }
+
+      const response = await fetch("/api/auth/session");
+      const session = await response.json();
+
+      if (session?.user?.role === "admin") {
+        router.push("/admin/dashboard");
+      } else {
+        setError("You must sign in with an admin account to access this page.");
+      }
+    } catch (err: any) {
+      setError(err.message || "An error occurred");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div
+      className="min-h-screen flex items-center justify-center"
+      style={{ backgroundColor: "var(--background)" }}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl p-8 border"
+        style={{ backgroundColor: "var(--card-bg)", borderColor: "var(--card-border)" }}
+      >
+        <h1 className="text-3xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>
+          Admin Login
+        </h1>
+        <p className="mb-4" style={{ color: "var(--text-secondary)" }}>
+          Sign in with an admin account to manage the dashboard.
+        </p>
+
+        <div className="mb-6 rounded-lg border p-4 bg-yellow-100 text-sm text-yellow-900" style={{ borderColor: "rgba(234, 179, 8, 0.35)" }}>
+          <p className="font-semibold">Demo admin credentials</p>
+          <p>Email: <span className="font-medium">admin@example.com</span></p>
+          <p>Password: <span className="font-medium">admin123</span></p>
+        </div>
+
+        {error && (
+          <div className="mb-6 p-4 rounded-lg bg-red-500/20 border border-red-500/50">
+            <p className="text-red-400 text-sm">{error}</p>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <label className="block text-sm font-medium mb-2" style={{ color: "var(--text-primary)" }}>
+              Email Address
+            </label>
+            <input
+              type="email"
+              name="email"
+              value={formData.email}
+              onChange={handleChange}
+              placeholder="admin@example.com"
+              required
+              className="w-full px-4 py-2 rounded-lg border outline-none focus:ring-2 focus:ring-green-500 transition-all"
+              style={{
+                backgroundColor: "var(--background)",
+                borderColor: "var(--card-border)",
+                color: "var(--text-primary)",
+              }}
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-2" style={{ color: "var(--text-primary)" }}>
+              Password
+            </label>
+            <input
+              type="password"
+              name="password"
+              value={formData.password}
+              onChange={handleChange}
+              placeholder="••••••••"
+              required
+              className="w-full px-4 py-2 rounded-lg border outline-none focus:ring-2 focus:ring-green-500 transition-all"
+              style={{
+                backgroundColor: "var(--background)",
+                borderColor: "var(--card-border)",
+                color: "var(--text-primary)",
+              }}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-green-500 hover:bg-green-600 text-white font-semibold py-2 rounded-lg transition-all disabled:opacity-50"
+          >
+            {loading ? "Signing in..." : "Sign In"}
+          </button>
+        </form>
+
+        <p className="text-center mt-6" style={{ color: "var(--text-secondary)" }}>
+          Back to user login?{" "}
+          <Link href="/login" className="text-green-400 hover:text-green-300 font-semibold">
+            Sign in here
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}
