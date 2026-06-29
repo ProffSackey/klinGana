@@ -18,7 +18,7 @@ export default function Hero() {
               <span className="text-green-400 transition-colors duration-300">that scales with your city.</span>
             </h1>
             <p className="mt-4 text-lg leading-relaxed transition-colors duration-300" style={{ color: 'var(--text-secondary)' }}>
-              KlinGhana delivers a unified platform for real-time bin telemetry, route optimization, and predictive maintenance — so teams spend less time guessing and more time acting.
+              KlinGhana delivers a unified platform for real-time bin tracking, route optimization, and predictive maintenance, empowering municipalities to enhance efficiency, reduce costs, and foster sustainable urban environments.
             </p>
 
             <div className="mt-10 flex flex-col sm:flex-row sm:items-center sm:gap-4 gap-3">
