@@ -1,11 +1,13 @@
 import { auth } from "@/auth";
 import { NextRequest, NextResponse } from "next/server";
-import { DEMO_BINS } from "../data";
+import { DEMO_BINS, type WasteBin } from "../data";
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
+  const { params } = context;
+  const { id } = await params;
   const session = await auth();
 
   if ((session?.user as any)?.role !== "admin") {
@@ -22,7 +24,7 @@ export async function PATCH(
   const temperature = payload.temperature !== undefined ? Number(payload.temperature) : undefined;
   const status = payload.status ? String(payload.status) as WasteBin["status"] : undefined;
 
-  const index = DEMO_BINS.findIndex((bin) => bin.id === params.id);
+  const index = DEMO_BINS.findIndex((bin) => bin.id === id);
 
   if (index === -1) {
     return NextResponse.json({ message: "Bin not found" }, { status: 404 });
@@ -50,8 +52,10 @@ export async function PATCH(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
+  const { params } = context;
+  const { id } = await params;
   const session = await auth();
 
   if ((session?.user as any)?.role !== "admin") {
@@ -61,7 +65,7 @@ export async function DELETE(
     );
   }
 
-  const index = DEMO_BINS.findIndex((bin) => bin.id === params.id);
+  const index = DEMO_BINS.findIndex((bin) => bin.id === id);
   if (index === -1) {
     return NextResponse.json({ message: "Bin not found" }, { status: 404 });
   }

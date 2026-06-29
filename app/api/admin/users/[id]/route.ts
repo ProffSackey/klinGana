@@ -42,9 +42,11 @@ let DEMO_USERS = [
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { params } = context;
+    const { id } = await params;
     const session = await auth();
 
     // Check if user is admin
@@ -65,7 +67,7 @@ export async function PATCH(
     }
 
     // Find and update user in demo data
-    const userIndex = DEMO_USERS.findIndex(u => u.id === params.id);
+    const userIndex = DEMO_USERS.findIndex(u => u.id === id);
     if (userIndex === -1) {
       return NextResponse.json(
         { message: "User not found" },
@@ -86,9 +88,11 @@ export async function PATCH(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { params } = context;
+    const { id } = await params;
     const session = await auth();
 
     // Check if user is admin
@@ -100,7 +104,7 @@ export async function DELETE(
     }
 
     // Remove user from demo data
-    DEMO_USERS = DEMO_USERS.filter(u => u.id !== params.id);
+    DEMO_USERS = DEMO_USERS.filter(u => u.id !== id);
 
     return NextResponse.json({ message: "User deleted successfully" });
   } catch (error: any) {
