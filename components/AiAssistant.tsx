@@ -124,15 +124,15 @@ export default function AiAssistant() {
   ];
 
   return (
-    <div className="fixed bottom-6 right-6 z-50" style={{ width: open ? 'min(100%, 420px)' : 'auto' }}>
-      <div className={`transition-all duration-300 flex flex-col ${open ? 'rounded-3xl border border-white/10 bg-slate-950/95 shadow-2xl shadow-slate-950/40 backdrop-blur-xl' : ''}`} style={{ height: open ? '480px' : 'auto' }}>
+    <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-50" style={{ width: open ? 'calc(100% - 24px)' : 'auto', maxWidth: open ? '420px' : 'auto' }}>
+      <div className={`transition-all duration-300 flex flex-col ${open ? 'rounded-2xl sm:rounded-3xl border border-white/10 bg-slate-950/95 shadow-2xl shadow-slate-950/40 backdrop-blur-xl' : ''}`} style={{ height: open ? '480px' : 'auto' }}>
         <button
           type="button"
           onClick={() => setOpen((current) => !current)}
-          className={`sticky top-0 flex items-center justify-between gap-3 bg-green-600 px-5 py-3 font-semibold text-white transition hover:bg-green-500 z-10 ${open ? 'w-full rounded-t-3xl' : 'rounded-full w-auto px-6 py-3 shadow-lg hover:shadow-xl'}`}
+          className={`sticky top-0 flex items-center justify-between gap-2 sm:gap-3 bg-green-600 px-3 py-2 sm:px-5 sm:py-3 font-semibold text-white transition hover:bg-green-500 z-10 ${open ? 'w-full rounded-t-2xl sm:rounded-t-3xl text-xs sm:text-sm' : 'rounded-full w-auto px-4 sm:px-6 py-2 sm:py-3 shadow-lg hover:shadow-xl text-xs sm:text-sm'}`}
           aria-label={open ? 'Close AI chat' : 'Open AI chat'}
         >
-          <span className="text-sm font-semibold">Chat KlinGhana AI</span>
+          <span className="font-semibold truncate">Chat KlinGhana AI</span>
           {open && (
             <svg className="flex-shrink-0 h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M2 2l12 12M14 2L2 14" />
