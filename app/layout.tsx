@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import ThemeProvider from "../components/ThemeProvider";
+import AiAssistant from "../components/AiAssistant";
 import { ClientSessionProvider } from "../components/ClientSessionProvider";
 import "./globals.css";
 
@@ -55,6 +56,7 @@ export default function RootLayout({
               {children}
             </main>
             <Footer />
+            <AiAssistant />
           </ThemeProvider>
         </ClientSessionProvider>
       </body>

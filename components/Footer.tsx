@@ -10,7 +10,7 @@ export default function Footer() {
               <span className="text-2xl font-semibold transition-colors duration-300">KlinGhana</span>
             </Link>
             <p className="text-sm text-slate-300 max-w-sm transition-colors duration-300">
-              KlinGhana helps cities manage waste efficiently using IoT-enabled bins and data-driven collection—reducing cost and environmental impact.
+              KlinGhana helps cities manage waste efficiently using IoT-enabled bins and data-driven collection reducing cost and environmental impact.
             </p>
             <div className="flex items-center gap-3">
               <a aria-label="Twitter" href="#" className="p-2 rounded-md bg-slate-800/50 hover:bg-slate-700/50 transition-all duration-300 hover-lift">
@@ -35,19 +35,37 @@ export default function Footer() {
             <div>
               <h5 className="text-sm font-semibold text-slate-100 mb-4 transition-colors duration-300">Product</h5>
               <ul className="space-y-3 text-slate-300">
-                <li><a href="#" className="hover:underline transition-all duration-300 hover-lift">Overview</a></li>
-                <li><a href="#" className="hover:underline transition-all duration-300 hover-lift">Features</a></li>
-                <li><a href="#" className="hover:underline transition-all duration-300 hover-lift">Integrations</a></li>
+                <li>
+                  <Link href="/" className="hover:underline transition-all duration-300 hover-lift">
+                    Overview
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/features" className="hover:underline transition-all duration-300 hover-lift">
+                    Features
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/" className="hover:underline transition-all duration-300 hover-lift">
+                    Integrations
+                  </Link>
+                </li>
               </ul>
             </div>
 
             <div>
               <h5 className="text-sm font-semibold text-slate-100 mb-4 transition-colors duration-300">Company</h5>
               <ul className="space-y-3 text-slate-300">
-                <li><a href="#" className="hover:underline transition-all duration-300 hover-lift">About</a></li>
-                <li><a href="#" className="hover:underline transition-all duration-300 hover-lift">Careers</a></li>
-                <li><a href="#" className="hover:underline transition-all duration-300 hover-lift">Blog</a></li>
-                <li><a href="#" className="hover:underline transition-all duration-300 hover-lift">Contact</a></li>
+                <li>
+                  <Link href="/" className="hover:underline transition-all duration-300 hover-lift">
+                    About
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/contact" className="hover:underline transition-all duration-300 hover-lift">
+                    Contact
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
@@ -56,9 +74,9 @@ export default function Footer() {
         <div className="border-t border-slate-700/40 mt-8 pt-6 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-sm text-slate-400 transition-colors duration-300">© {new Date().getFullYear()} KlinGhana. All rights reserved.</p>
           <div className="flex items-center gap-4">
-            <a href="#" className="text-sm text-slate-300 hover:underline transition-all duration-300 hover-lift">Privacy</a>
-            <a href="#" className="text-sm text-slate-300 hover:underline transition-all duration-300 hover-lift">Terms</a>
-            <a href="#" className="text-sm text-slate-300 hover:underline transition-all duration-300 hover-lift">Support</a>
+            <Link href="/privacy" className="text-sm text-slate-300 hover:underline transition-all duration-300 hover-lift">Privacy</Link>
+            <Link href="/terms" className="text-sm text-slate-300 hover:underline transition-all duration-300 hover-lift">Terms</Link>
+            <Link href="/support" className="text-sm text-slate-300 hover:underline transition-all duration-300 hover-lift">Support</Link>
           </div>
         </div>
       </div>
