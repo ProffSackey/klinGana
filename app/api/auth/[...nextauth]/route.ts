@@ -1,23 +1,11 @@
 import NextAuth from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
+import { createClient } from "@supabase/supabase-js";
 
-// Demo users for testing (remove when using real Supabase)
-const DEMO_USERS = [
-  {
-    id: "1",
-    name: "John Collector",
-    email: "user@example.com",
-    password: "password123",
-    role: "user",
-  },
-  {
-    id: "2",
-    name: "Admin Manager",
-    email: "admin@example.com",
-    password: "admin123",
-    role: "admin",
-  },
-];
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+const supabase = supabaseUrl && supabaseRoleKey ? createClient(supabaseUrl, supabaseRoleKey) : null;
 
 const handler = NextAuth({
   providers: [
@@ -32,21 +20,39 @@ const handler = NextAuth({
           throw new Error("Email and password are required");
         }
 
-        const user = DEMO_USERS.find(u => u.email === credentials.email);
-        
-        if (!user) {
+        if (!supabase) {
+          throw new Error("Supabase is not configured. Please provide NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+        }
+
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: credentials.email,
+          password: credentials.password,
+        });
+
+        if (error || !data?.user) {
           throw new Error("Invalid email or password");
         }
 
-        if (user.password !== credentials.password) {
-          throw new Error("Invalid email or password");
+        const user = data.user;
+        const name = user.user_metadata?.full_name || user.user_metadata?.name || user.email || "User";
+
+        const { data: profileData, error: profileError } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single();
+
+        if (profileError && profileError.code !== "PGRST116") {
+          throw new Error(profileError.message);
         }
+
+        const role = profileData?.role || user.app_metadata?.role || "user";
 
         return {
           id: user.id,
           email: user.email,
-          name: user.name,
-          role: user.role,
+          name,
+          role,
         };
       },
     }),

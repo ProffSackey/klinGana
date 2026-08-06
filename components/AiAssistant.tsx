@@ -124,8 +124,14 @@ export default function AiAssistant() {
   ];
 
   return (
-    <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-50" style={{ width: open ? 'calc(100% - 24px)' : 'auto', maxWidth: open ? '420px' : 'auto' }}>
-      <div className={`transition-all duration-300 flex flex-col ${open ? 'rounded-2xl sm:rounded-3xl border border-white/10 bg-slate-950/95 shadow-2xl shadow-slate-950/40 backdrop-blur-xl' : ''}`} style={{ height: open ? '480px' : 'auto' }}>
+    <div
+      className={`fixed bottom-3 sm:bottom-6 z-50 ${open ? 'inset-x-3 sm:inset-x-6 mx-auto' : 'right-3 sm:right-6'}`}
+      style={{ maxWidth: open ? '420px' : undefined }}
+    >
+      <div
+        className={`transition-all duration-300 flex flex-col ${open ? 'rounded-2xl sm:rounded-3xl border border-white/10 bg-slate-950/95 shadow-2xl shadow-slate-950/40 backdrop-blur-xl' : ''}`}
+        style={{ height: open ? 'min(80vh, 480px)' : 'auto' }}
+      >
         <button
           type="button"
           onClick={() => setOpen((current) => !current)}
@@ -159,25 +165,25 @@ export default function AiAssistant() {
               )}
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <div>
-                <label htmlFor="aiPrompt" className="sr-only">
-                  Ask a question
-                </label>
+            <form onSubmit={handleSubmit} className="px-4 pb-4">
+              <label htmlFor="aiPrompt" className="sr-only">
+                Ask a question
+              </label>
+              <div className="flex gap-3 items-center">
                 <input
                   id="aiPrompt"
                   value={prompt}
                   onChange={(event) => setPrompt(event.target.value)}
                   placeholder="Ask about waste, hygiene, or health"
-                  className="w-full rounded-2xl border border-white/10 bg-slate-900/90 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-500/20"
+                  className="flex-1 rounded-2xl border border-white/10 bg-slate-900/90 px-4 py-2 text-sm text-slate-100 outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-500/20"
                 />
+                <button
+                  type="submit"
+                  className="flex-shrink-0 rounded-2xl bg-green-600 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-green-500"
+                >
+                  Send
+                </button>
               </div>
-              <button
-                type="submit"
-                className="w-full rounded-2xl bg-green-600 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-green-500"
-              >
-                Send
-              </button>
             </form>
 
             <div className="space-y-2">

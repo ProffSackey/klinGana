@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Navbar from "../components/Navbar";
+import SideMenu from "../components/SideMenu";
+import AdminShell from "../components/AdminShell";
 import Footer from "../components/Footer";
 import ThemeProvider from "../components/ThemeProvider";
 import AiAssistant from "../components/AiAssistant";
@@ -53,7 +55,7 @@ export default function RootLayout({
           <ThemeProvider>
             <Navbar />
             <main className="flex-1">
-              {children}
+              <AdminShell>{children}</AdminShell>
             </main>
             <Footer />
             <AiAssistant />

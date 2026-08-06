@@ -1,6 +1,12 @@
 import { auth } from "@/auth";
 import { NextRequest, NextResponse } from "next/server";
-import { DEMO_BINS, type WasteBin } from "../data";
+import { createClient } from "@supabase/supabase-js";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabase = supabaseUrl && supabaseRoleKey ? createClient(supabaseUrl, supabaseRoleKey) : null;
+
+const VALID_STATUSES = ["Normal", "Warning", "Critical"] as const;
 
 export async function PATCH(
   request: NextRequest,
@@ -17,37 +23,47 @@ export async function PATCH(
     );
   }
 
+  if (!supabase) {
+    return NextResponse.json({ message: "Supabase is not configured" }, { status: 500 });
+  }
+
   const payload = await request.json();
-  const name = payload.name ? String(payload.name).trim() : undefined;
-  const location = payload.location ? String(payload.location).trim() : undefined;
-  const fillLevel = payload.fillLevel !== undefined ? Number(payload.fillLevel) : undefined;
-  const temperature = payload.temperature !== undefined ? Number(payload.temperature) : undefined;
-  const status = payload.status ? String(payload.status) as WasteBin["status"] : undefined;
+  const updates: any = {};
 
-  const index = DEMO_BINS.findIndex((bin) => bin.id === id);
+  if (payload.name) updates.name = String(payload.name).trim();
+  if (payload.location) updates.location_name = String(payload.location).trim();
+  if (payload.fillLevel !== undefined && !Number.isNaN(Number(payload.fillLevel))) {
+    updates.fill_level = Math.min(Math.max(Number(payload.fillLevel), 0), 100);
+  }
+  if (payload.temperature !== undefined && !Number.isNaN(Number(payload.temperature))) {
+    updates.temperature = Number(payload.temperature);
+  }
+  if (payload.assignedUserName) updates.assigned_user_name = String(payload.assignedUserName).trim();
+  if (payload.assignedUserContact) updates.assigned_user_contact = String(payload.assignedUserContact).trim();
+  if (payload.status && VALID_STATUSES.includes(payload.status)) {
+    updates.status = payload.status;
+  }
+  if (Object.keys(updates).length === 0) {
+    return NextResponse.json({ message: "No valid updates provided" }, { status: 400 });
+  }
+  updates.last_reported_at = new Date().toISOString();
 
-  if (index === -1) {
+  const { data, error } = await supabase
+    .from('waste_bins')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 500 });
+  }
+
+  if (!data) {
     return NextResponse.json({ message: "Bin not found" }, { status: 404 });
   }
 
-  const updatedBin = { ...DEMO_BINS[index] };
-
-  if (name) updatedBin.name = name;
-  if (location) updatedBin.location = location;
-  if (fillLevel !== undefined && !Number.isNaN(fillLevel)) {
-    updatedBin.fillLevel = Math.min(Math.max(fillLevel, 0), 100);
-  }
-  if (temperature !== undefined && !Number.isNaN(temperature)) {
-    updatedBin.temperature = temperature;
-  }
-  if (status && ["Normal", "Warning", "Critical"].includes(status)) {
-    updatedBin.status = status;
-  }
-
-  updatedBin.lastUpdated = "Just now";
-  DEMO_BINS[index] = updatedBin;
-
-  return NextResponse.json(updatedBin);
+  return NextResponse.json(data);
 }
 
 export async function DELETE(
@@ -65,12 +81,18 @@ export async function DELETE(
     );
   }
 
-  const index = DEMO_BINS.findIndex((bin) => bin.id === id);
-  if (index === -1) {
-    return NextResponse.json({ message: "Bin not found" }, { status: 404 });
+  if (!supabase) {
+    return NextResponse.json({ message: "Supabase is not configured" }, { status: 500 });
   }
 
-  DEMO_BINS.splice(index, 1);
+  const { error } = await supabase
+    .from('waste_bins')
+    .delete()
+    .eq('id', id);
+
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 500 });
+  }
 
   return NextResponse.json({ message: "Bin deleted successfully" });
 }

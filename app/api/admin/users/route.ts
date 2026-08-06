@@ -1,50 +1,15 @@
 import { auth } from "@/auth";
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 
-// Demo users data
-const DEMO_USERS = [
-  {
-    id: "1",
-    name: "John Collector",
-    email: "user@example.com",
-    role: "user",
-    created_at: new Date("2026-01-15").toISOString(),
-  },
-  {
-    id: "2",
-    name: "Admin Manager",
-    email: "admin@example.com",
-    role: "admin",
-    created_at: new Date("2026-01-01").toISOString(),
-  },
-  {
-    id: "3",
-    name: "Marcus Johnson",
-    email: "marcus@example.com",
-    role: "user",
-    created_at: new Date("2026-02-20").toISOString(),
-  },
-  {
-    id: "4",
-    name: "Sarah Williams",
-    email: "sarah@example.com",
-    role: "user",
-    created_at: new Date("2026-03-05").toISOString(),
-  },
-  {
-    id: "5",
-    name: "David Brown",
-    email: "david@example.com",
-    role: "user",
-    created_at: new Date("2026-03-10").toISOString(),
-  },
-];
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabase = supabaseUrl && supabaseRoleKey ? createClient(supabaseUrl, supabaseRoleKey) : null;
 
 export async function GET(request: NextRequest) {
   try {
     const session = await auth();
 
-    // Check if user is admin
     if ((session?.user as any)?.role !== "admin") {
       return NextResponse.json(
         { message: "Unauthorized - Admin access required" },
@@ -52,8 +17,19 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Return demo users
-    return NextResponse.json({ users: DEMO_USERS });
+    if (!supabase) {
+      return NextResponse.json({ message: "Supabase is not configured" }, { status: 500 });
+    }
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, full_name, role, phone, address, latitude, longitude, created_at');
+
+    if (error) {
+      return NextResponse.json({ message: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ users: data });
   } catch (error: any) {
     console.error("Error fetching users:", error);
     return NextResponse.json(

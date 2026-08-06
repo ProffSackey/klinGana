@@ -69,12 +69,6 @@ export default function AdminLoginPage() {
           Sign in with an admin account to manage the dashboard.
         </p>
 
-        <div className="mb-6 rounded-lg border p-4 bg-yellow-100 text-sm text-yellow-900" style={{ borderColor: "rgba(234, 179, 8, 0.35)" }}>
-          <p className="font-semibold">Demo admin credentials</p>
-          <p>Email: <span className="font-medium">admin@example.com</span></p>
-          <p>Password: <span className="font-medium">admin123</span></p>
-        </div>
-
         {error && (
           <div className="mb-6 p-4 rounded-lg bg-red-500/20 border border-red-500/50">
             <p className="text-red-400 text-sm">{error}</p>
