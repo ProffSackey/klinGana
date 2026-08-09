@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { ProtectedLayout } from "@/components/ProtectedLayout";
 
 interface BinRow {
@@ -11,6 +11,8 @@ interface BinRow {
   assignedUserContact?: string;
   fillLevel?: number;
   status?: string;
+  collectionStatus?: string;
+  collectionStatusUpdatedAt?: string;
   lastUpdated?: string;
   updated_at?: string;
 }
@@ -28,6 +30,15 @@ interface NewBin {
   assignedUserId: string;
 }
 
+interface CollectionRecord {
+  id: string;
+  collected_at: string;
+  fillLevelBefore?: number | null;
+  fillLevelAfter?: number | null;
+  notes?: string;
+  collectedBy?: string;
+}
+
 function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
@@ -43,6 +54,10 @@ export default function AdminBinsPage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [showAddBin, setShowAddBin] = useState(false);
+  const [updatingBinId, setUpdatingBinId] = useState<string | null>(null);
+  const [expandedBinId, setExpandedBinId] = useState<string | null>(null);
+  const [loadingHistoryId, setLoadingHistoryId] = useState<string | null>(null);
+  const [collectionHistory, setCollectionHistory] = useState<Record<string, CollectionRecord[]>>({});
   const [newBin, setNewBin] = useState<NewBin>({
     name: "",
     assignedUserName: "",
@@ -146,6 +161,86 @@ export default function AdminBinsPage() {
         setError(getErrorMessage(err, 'Failed to save bin'));
       }
     })();
+  };
+
+  const updateCollectionStatus = async (bin: BinRow) => {
+    const nextStatus = bin.collectionStatus === 'to_dump' ? 'dumped' : 'to_dump';
+    setUpdatingBinId(bin.id);
+    setError(null);
+
+    try {
+      const res = await fetch(`/api/admin/bins/${bin.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ collectionStatus: nextStatus }),
+      });
+
+      if (!res.ok) {
+        throw new Error(await getApiErrorMessage(res, 'Failed to update collection status'));
+      }
+
+      const collectionStatusUpdatedAt = new Date().toISOString();
+      setBins((prev) =>
+        prev.map((item) =>
+          item.id === bin.id
+            ? { ...item, collectionStatus: nextStatus, collectionStatusUpdatedAt }
+            : item
+        )
+      );
+      if (nextStatus === 'dumped') {
+        setCollectionHistory((prev) => {
+          const { [bin.id]: _removed, ...rest } = prev;
+          return rest;
+        });
+      }
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to update collection status'));
+    } finally {
+      setUpdatingBinId(null);
+    }
+  };
+
+  const getCollectionLabel = (status: string | undefined) => {
+    if (status === 'to_dump') return 'Taking to dump';
+    if (status === 'dumped') return 'Dumped';
+    return 'Ready';
+  };
+
+  const getCollectionClass = (status: string | undefined) => {
+    if (status === 'to_dump') return 'bg-yellow-500/15 text-yellow-300';
+    if (status === 'dumped') return 'bg-green-500/15 text-green-300';
+    return 'bg-slate-700 text-slate-300';
+  };
+
+  const fetchCollectionHistory = async (binId: string) => {
+    setLoadingHistoryId(binId);
+    setError(null);
+
+    try {
+      const res = await fetch(`/api/admin/bins/${binId}/collections`);
+      if (!res.ok) {
+        throw new Error(await getApiErrorMessage(res, 'Failed to load collection history'));
+      }
+
+      const data = (await res.json()) as { collections?: CollectionRecord[] };
+      setCollectionHistory((prev) => ({ ...prev, [binId]: data.collections || [] }));
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to load collection history'));
+    } finally {
+      setLoadingHistoryId(null);
+    }
+  };
+
+  const toggleBinHistory = async (binId: string) => {
+    if (expandedBinId === binId) {
+      setExpandedBinId(null);
+      return;
+    }
+
+    setExpandedBinId(binId);
+    if (!collectionHistory[binId]) {
+      await fetchCollectionHistory(binId);
+    }
   };
 
   return (
@@ -263,7 +358,7 @@ export default function AdminBinsPage() {
 
         <div className="rounded-2xl border overflow-hidden" style={{ borderColor: "var(--card-border)", backgroundColor: "var(--card-bg)" }}>
           <div className="overflow-x-auto w-full">
-            <table className="min-w-[720px] w-full text-left">
+            <table className="min-w-[920px] w-full text-left">
               <thead>
                 <tr className="text-sm text-slate-400">
                   <th className="px-4 py-3">Bin</th>
@@ -271,33 +366,119 @@ export default function AdminBinsPage() {
                   <th className="px-4 py-3">Contact</th>
                   <th className="px-4 py-3">Fill</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Collection</th>
                   <th className="px-4 py-3">Updated</th>
+                  <th className="px-4 py-3">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-6 text-center">Loading bins...</td>
+                    <td colSpan={8} className="px-4 py-6 text-center">Loading bins...</td>
                   </tr>
                 )}
                 {!loading && filtered.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-6 text-center">No bins found.</td>
+                    <td colSpan={8} className="px-4 py-6 text-center">No bins found.</td>
                   </tr>
                 )}
-                {filtered.map((bin) => (
-                  <tr key={bin.id} className="border-t" style={{ borderColor: "var(--card-border)" }}>
-                    <td className="px-4 py-4">
-                      <div className="font-medium" style={{ color: "var(--text-primary)" }}>{bin.name}</div>
-                      <div className="text-sm text-slate-400">{bin.publicId || bin.id}</div>
-                    </td>
-                    <td className="px-4 py-4">{bin.assignedUserName || 'Unassigned'}</td>
-                    <td className="px-4 py-4">{bin.assignedUserContact || '-'}</td>
-                    <td className="px-4 py-4">{bin.fillLevel != null ? `${bin.fillLevel}%` : '-'}</td>
-                    <td className="px-4 py-4">{bin.status || 'Unknown'}</td>
-                    <td className="px-4 py-4">{bin.updated_at ? new Date(bin.updated_at).toLocaleString() : '-'}</td>
-                  </tr>
-                ))}
+                {filtered.map((bin) => {
+                  const history = collectionHistory[bin.id] || [];
+                  const expanded = expandedBinId === bin.id;
+
+                  return (
+                    <Fragment key={bin.id}>
+                      <tr className="border-t" style={{ borderColor: "var(--card-border)" }}>
+                        <td className="px-4 py-4">
+                          <button
+                            onClick={() => toggleBinHistory(bin.id)}
+                            className="text-left"
+                          >
+                            <div className="font-medium hover:text-green-400" style={{ color: "var(--text-primary)" }}>{bin.name}</div>
+                            <div className="text-sm text-slate-400">{bin.publicId || bin.id}</div>
+                          </button>
+                        </td>
+                        <td className="px-4 py-4">{bin.assignedUserName || 'Unassigned'}</td>
+                        <td className="px-4 py-4">{bin.assignedUserContact || '-'}</td>
+                        <td className="px-4 py-4">{bin.fillLevel != null ? `${bin.fillLevel}%` : '-'}</td>
+                        <td className="px-4 py-4">{bin.status || 'Unknown'}</td>
+                        <td className="px-4 py-4">
+                          <span className={`rounded-full px-3 py-1 text-xs font-medium ${getCollectionClass(bin.collectionStatus)}`}>
+                            {getCollectionLabel(bin.collectionStatus)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-4">{bin.updated_at ? new Date(bin.updated_at).toLocaleString() : '-'}</td>
+                        <td className="px-4 py-4">
+                          <button
+                            onClick={() => updateCollectionStatus(bin)}
+                            disabled={updatingBinId === bin.id}
+                            className="rounded-md border px-3 py-2 text-sm disabled:opacity-60"
+                            style={{ borderColor: "var(--card-border)" }}
+                          >
+                            {updatingBinId === bin.id
+                              ? 'Updating...'
+                              : bin.collectionStatus === 'to_dump'
+                                ? 'Mark dumped'
+                                : 'Taking to dump'}
+                          </button>
+                        </td>
+                      </tr>
+                      {expanded && (
+                        <tr className="border-t" style={{ borderColor: "var(--card-border)" }}>
+                          <td colSpan={8} className="px-4 py-4">
+                            <div className="rounded-xl border p-4" style={{ borderColor: "var(--card-border)", backgroundColor: "var(--background)" }}>
+                              <div className="mb-3 flex items-center justify-between gap-3">
+                                <h3 className="font-medium" style={{ color: "var(--text-primary)" }}>
+                                  Collection history for {bin.name}
+                                </h3>
+                                <button
+                                  onClick={() => fetchCollectionHistory(bin.id)}
+                                  disabled={loadingHistoryId === bin.id}
+                                  className="rounded-md border px-3 py-1 text-sm disabled:opacity-60"
+                                  style={{ borderColor: "var(--card-border)" }}
+                                >
+                                  {loadingHistoryId === bin.id ? 'Loading...' : 'Refresh history'}
+                                </button>
+                              </div>
+                              {loadingHistoryId === bin.id && history.length === 0 && (
+                                <div className="py-4 text-sm text-slate-400">Loading collection history...</div>
+                              )}
+                              {loadingHistoryId !== bin.id && history.length === 0 && (
+                                <div className="py-4 text-sm text-slate-400">No dump records for this bin yet.</div>
+                              )}
+                              {history.length > 0 && (
+                                <div className="overflow-x-auto">
+                                  <table className="min-w-[640px] w-full text-left text-sm">
+                                    <thead className="text-slate-400">
+                                      <tr>
+                                        <th className="py-2 pr-4">Dumped at</th>
+                                        <th className="py-2 pr-4">Fill before</th>
+                                        <th className="py-2 pr-4">Fill after</th>
+                                        <th className="py-2 pr-4">Recorded by</th>
+                                        <th className="py-2 pr-4">Notes</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {history.map((record) => (
+                                        <tr key={record.id} className="border-t" style={{ borderColor: "var(--card-border)" }}>
+                                          <td className="py-3 pr-4">{new Date(record.collected_at).toLocaleString()}</td>
+                                          <td className="py-3 pr-4">{record.fillLevelBefore != null ? `${record.fillLevelBefore}%` : '-'}</td>
+                                          <td className="py-3 pr-4">{record.fillLevelAfter != null ? `${record.fillLevelAfter}%` : '-'}</td>
+                                          <td className="py-3 pr-4">{record.collectedBy || 'Admin'}</td>
+                                          <td className="py-3 pr-4">{record.notes || '-'}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -7,14 +7,18 @@ const supabaseRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const supabase = supabaseUrl && supabaseRoleKey ? createClient(supabaseUrl, supabaseRoleKey) : null;
 
 const VALID_STATUSES = ["Normal", "Warning", "Critical"] as const;
+const VALID_COLLECTION_STATUSES = ["idle", "to_dump", "dumped"] as const;
 
 type SessionUserWithRole = {
+  id?: string;
   role?: string;
 };
 
 type BinMetadata = {
   assignedUserName?: string;
   assignedUserContact?: string;
+  collectionStatus?: string;
+  collectionStatusUpdatedAt?: string;
   [key: string]: unknown;
 };
 
@@ -25,8 +29,9 @@ export async function PATCH(
   const { params } = context;
   const { id } = await params;
   const session = await auth();
+  const sessionUser = session?.user as SessionUserWithRole | undefined;
 
-  if ((session?.user as SessionUserWithRole | undefined)?.role !== "admin") {
+  if (sessionUser?.role !== "admin") {
     return NextResponse.json(
       { message: "Unauthorized - Admin access required" },
       { status: 403 }
@@ -55,11 +60,20 @@ export async function PATCH(
   if (payload.status && VALID_STATUSES.includes(payload.status)) {
     updates.status = payload.status;
   }
+  if (
+    payload.collectionStatus &&
+    VALID_COLLECTION_STATUSES.includes(payload.collectionStatus)
+  ) {
+    metadataUpdates.collectionStatus = payload.collectionStatus;
+    metadataUpdates.collectionStatusUpdatedAt = new Date().toISOString();
+  }
+
+  let existingFillLevel: number | null = null;
 
   if (Object.keys(metadataUpdates).length > 0) {
     const { data: existingBin, error: existingBinError } = await supabase
       .from("waste_bins")
-      .select("metadata")
+      .select("metadata, fill_level")
       .eq("id", id)
       .single();
 
@@ -71,6 +85,7 @@ export async function PATCH(
       ...((existingBin?.metadata || {}) as BinMetadata),
       ...metadataUpdates,
     };
+    existingFillLevel = typeof existingBin?.fill_level === "number" ? existingBin.fill_level : null;
   }
 
   if (Object.keys(updates).length === 0) {
@@ -91,6 +106,23 @@ export async function PATCH(
 
   if (!data) {
     return NextResponse.json({ message: "Bin not found" }, { status: 404 });
+  }
+
+  if (payload.collectionStatus === "dumped") {
+    const { error: collectionError } = await supabase
+      .from("bin_collections")
+      .insert({
+        bin_id: id,
+        collected_by: sessionUser?.id || null,
+        collected_at: new Date().toISOString(),
+        fill_level_before: existingFillLevel,
+        fill_level_after: null,
+        notes: "Marked dumped by admin",
+      });
+
+    if (collectionError) {
+      return NextResponse.json({ message: collectionError.message }, { status: 500 });
+    }
   }
 
   return NextResponse.json(data);

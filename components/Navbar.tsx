@@ -3,12 +3,20 @@
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { signOut, useSession } from 'next-auth/react';
+import { usePathname } from 'next/navigation';
 
 export default function Navbar() {
   const { data: session } = useSession();
+  const pathname = usePathname() || '/';
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [theme, setTheme] = useState('dark');
+  const isProtectedArea =
+    pathname.startsWith('/dashboard') ||
+    pathname.startsWith('/complaints') ||
+    (pathname.startsWith('/admin') && pathname !== '/admin/login');
+  const loginHref = pathname.startsWith('/admin') ? '/admin/login' : '/login';
+  const showLogout = Boolean(session?.user && isProtectedArea);
 
   useEffect(() => {
     const onScroll = () => {
@@ -141,7 +149,7 @@ export default function Navbar() {
                 </svg>
               </div>
             </button>
-            {session?.user ? (
+            {showLogout ? (
               <button
                 onClick={() => signOut({ callbackUrl: '/' })}
                 className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium transition-all duration-300 hover-lift flex-shrink-0"
@@ -150,7 +158,7 @@ export default function Navbar() {
               </button>
             ) : (
               <Link
-                href="/login"
+                href={loginHref}
                 className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-all duration-300 hover-lift flex-shrink-0"
               >
                 Login
@@ -256,7 +264,7 @@ export default function Navbar() {
             >
               Contact
             </Link>
-            {session?.user ? (
+            {showLogout ? (
               <button
                 onClick={() => {
                   setOpen(false);
@@ -268,7 +276,7 @@ export default function Navbar() {
               </button>
             ) : (
               <Link
-                href="/login"
+                href={loginHref}
                 className="block rounded-md bg-green-600 px-3 py-2 text-base font-medium text-white hover:bg-green-700 transition-all duration-300 hover-lift"
                 onClick={() => setOpen(false)}
               >

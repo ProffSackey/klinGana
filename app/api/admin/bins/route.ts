@@ -17,6 +17,8 @@ type WasteBin = {
   assignedUserContact: string;
   fillLevel: number;
   status: string;
+  collectionStatus?: string;
+  collectionStatusUpdatedAt?: string;
   lastUpdated: string;
   updated_at?: string;
 };
@@ -37,6 +39,8 @@ type DbBinRow = {
   metadata?: {
     assignedUserName?: string;
     assignedUserContact?: string;
+    collectionStatus?: string;
+    collectionStatusUpdatedAt?: string;
   } | null;
   profiles?: {
     full_name?: string | null;
@@ -69,6 +73,8 @@ function formatBin(bin: DbBinRow): WasteBin {
       "Unknown",
     fillLevel: bin.fill_level,
     status: bin.status,
+    collectionStatus: bin.metadata?.collectionStatus || "idle",
+    collectionStatusUpdatedAt: bin.metadata?.collectionStatusUpdatedAt,
     lastUpdated: bin.last_reported_at || bin.updated_at || "Unknown",
     updated_at: bin.last_reported_at || bin.updated_at || undefined,
   };
@@ -148,6 +154,7 @@ export async function POST(request: NextRequest) {
     metadata: {
       assignedUserName: string;
       assignedUserContact: string;
+      collectionStatus: string;
     };
   } = {
     public_id: String(payload.publicId || "").trim() || makePublicId(name),
@@ -157,6 +164,7 @@ export async function POST(request: NextRequest) {
     metadata: {
       assignedUserName,
       assignedUserContact,
+      collectionStatus: "idle",
     },
   };
 
