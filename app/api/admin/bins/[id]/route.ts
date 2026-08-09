@@ -8,6 +8,16 @@ const supabase = supabaseUrl && supabaseRoleKey ? createClient(supabaseUrl, supa
 
 const VALID_STATUSES = ["Normal", "Warning", "Critical"] as const;
 
+type SessionUserWithRole = {
+  role?: string;
+};
+
+type BinMetadata = {
+  assignedUserName?: string;
+  assignedUserContact?: string;
+  [key: string]: unknown;
+};
+
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -16,7 +26,7 @@ export async function PATCH(
   const { id } = await params;
   const session = await auth();
 
-  if ((session?.user as any)?.role !== "admin") {
+  if ((session?.user as SessionUserWithRole | undefined)?.role !== "admin") {
     return NextResponse.json(
       { message: "Unauthorized - Admin access required" },
       { status: 403 }
@@ -28,21 +38,41 @@ export async function PATCH(
   }
 
   const payload = await request.json();
-  const updates: any = {};
+  const updates: Record<string, unknown> = {};
+  const metadataUpdates: BinMetadata = {};
 
   if (payload.name) updates.name = String(payload.name).trim();
   if (payload.location) updates.location_name = String(payload.location).trim();
   if (payload.fillLevel !== undefined && !Number.isNaN(Number(payload.fillLevel))) {
     updates.fill_level = Math.min(Math.max(Number(payload.fillLevel), 0), 100);
   }
-  if (payload.temperature !== undefined && !Number.isNaN(Number(payload.temperature))) {
-    updates.temperature = Number(payload.temperature);
+  if (payload.assignedUserName) {
+    metadataUpdates.assignedUserName = String(payload.assignedUserName).trim();
   }
-  if (payload.assignedUserName) updates.assigned_user_name = String(payload.assignedUserName).trim();
-  if (payload.assignedUserContact) updates.assigned_user_contact = String(payload.assignedUserContact).trim();
+  if (payload.assignedUserContact) {
+    metadataUpdates.assignedUserContact = String(payload.assignedUserContact).trim();
+  }
   if (payload.status && VALID_STATUSES.includes(payload.status)) {
     updates.status = payload.status;
   }
+
+  if (Object.keys(metadataUpdates).length > 0) {
+    const { data: existingBin, error: existingBinError } = await supabase
+      .from("waste_bins")
+      .select("metadata")
+      .eq("id", id)
+      .single();
+
+    if (existingBinError) {
+      return NextResponse.json({ message: existingBinError.message }, { status: 500 });
+    }
+
+    updates.metadata = {
+      ...((existingBin?.metadata || {}) as BinMetadata),
+      ...metadataUpdates,
+    };
+  }
+
   if (Object.keys(updates).length === 0) {
     return NextResponse.json({ message: "No valid updates provided" }, { status: 400 });
   }
@@ -74,7 +104,7 @@ export async function DELETE(
   const { id } = await params;
   const session = await auth();
 
-  if ((session?.user as any)?.role !== "admin") {
+  if ((session?.user as SessionUserWithRole | undefined)?.role !== "admin") {
     return NextResponse.json(
       { message: "Unauthorized - Admin access required" },
       { status: 403 }

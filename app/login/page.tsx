@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { signIn } from "next-auth/react";
+import { getSession, signIn } from "next-auth/react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -53,17 +53,20 @@ export default function LoginPage() {
         return;
       }
 
-      // Get session to check role
-      const response = await fetch("/api/auth/session");
-      const session = await response.json();
+      const session = await getSession();
+
+      if (!session?.user) {
+        setError("Signed in, but the session could not be loaded. Please refresh and try again.");
+        return;
+      }
 
       if (session?.user?.role === "admin") {
         router.push("/admin/dashboard");
       } else {
         router.push("/dashboard");
       }
-    } catch (err: any) {
-      setError(err.message || "An error occurred");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "An error occurred");
     } finally {
       setLoading(false);
     }

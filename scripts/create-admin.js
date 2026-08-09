@@ -105,11 +105,28 @@ function question(prompt, hidden = false) {
 
     const user = data.user || data;
 
-    // attempt to set an app_metadata role flag
-    try {
-      await supabase.auth.admin.updateUserById(user.id, { app_metadata: { role: 'admin' } });
-    } catch (err) {
-      // non-fatal
+    const { error: metadataError } = await supabase.auth.admin.updateUserById(user.id, {
+      app_metadata: { role: 'admin' },
+    });
+
+    if (metadataError) {
+      console.error('Failed to assign admin role:', metadataError.message || metadataError);
+      await supabase.auth.admin.deleteUser(user.id).catch(() => null);
+      process.exit(1);
+    }
+
+    const { error: profileError } = await supabase.from('profiles').upsert({
+      id: user.id,
+      full_name: name,
+      role: 'admin',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+
+    if (profileError) {
+      console.error('Failed to create admin profile:', profileError.message || profileError);
+      await supabase.auth.admin.deleteUser(user.id).catch(() => null);
+      process.exit(1);
     }
 
     console.log('\nAdmin user created successfully:');

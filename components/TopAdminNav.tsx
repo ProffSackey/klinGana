@@ -10,6 +10,7 @@ export default function TopAdminNav() {
     { href: "/admin/dashboard", label: "Overview" },
     { href: "/admin/users", label: "Users" },
     { href: "/admin/bins", label: "Bins" },
+    { href: "/admin/complaints", label: "User Support" },
     { href: "/admin/analytics", label: "Analytics" },
     { href: "/admin/newsletter", label: "Newsletter" },
   ];

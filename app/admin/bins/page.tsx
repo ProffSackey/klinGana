@@ -5,12 +5,36 @@ import { ProtectedLayout } from "@/components/ProtectedLayout";
 
 interface BinRow {
   id: string;
+  publicId?: string;
   name: string;
   assignedUserName?: string;
   assignedUserContact?: string;
   fillLevel?: number;
   status?: string;
+  lastUpdated?: string;
   updated_at?: string;
+}
+
+interface SimpleUser {
+  id: string;
+  full_name?: string;
+  phone?: string;
+}
+
+interface NewBin {
+  name: string;
+  assignedUserName: string;
+  assignedUserContact: string;
+  assignedUserId: string;
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
+}
+
+async function getApiErrorMessage(res: Response, fallback: string) {
+  const data = (await res.json().catch(() => null)) as { message?: string } | null;
+  return data?.message || fallback;
 }
 
 export default function AdminBinsPage() {
@@ -19,15 +43,31 @@ export default function AdminBinsPage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [showAddBin, setShowAddBin] = useState(false);
-  const [newBin, setNewBin] = useState({
+  const [newBin, setNewBin] = useState<NewBin>({
     name: "",
     assignedUserName: "",
     assignedUserContact: "",
+    assignedUserId: "",
   });
+  const [users, setUsers] = useState<SimpleUser[]>([]);
 
   useEffect(() => {
     fetchBins();
+    fetchUsers();
   }, []);
+
+  const fetchUsers = async () => {
+    try {
+      const res = await fetch('/api/admin/users');
+      if (!res.ok) {
+        throw new Error(await getApiErrorMessage(res, 'Failed to load users'));
+      }
+      const data = (await res.json()) as { users?: (SimpleUser & { name?: string })[] };
+      setUsers((data.users || []).map((u) => ({ id: u.id, full_name: u.full_name || u.name || '', phone: u.phone })));
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to load users'));
+    }
+  };
 
   const fetchBins = async () => {
     setLoading(true);
@@ -35,11 +75,13 @@ export default function AdminBinsPage() {
 
     try {
       const res = await fetch("/api/admin/bins");
-      if (!res.ok) throw new Error("Failed to load bins");
-      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(await getApiErrorMessage(res, "Failed to load bins"));
+      }
+      const data = (await res.json()) as { bins?: BinRow[] };
       setBins(data.bins || []);
-    } catch (err: any) {
-      setError(err.message || "Unknown error");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Unknown error"));
     } finally {
       setLoading(false);
     }
@@ -57,17 +99,53 @@ export default function AdminBinsPage() {
 
   const handleAddBin = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const createdBin: BinRow = {
-      id: `bin-${Date.now()}`,
-      name: newBin.name.trim() || "New Bin",
-      assignedUserName: newBin.assignedUserName.trim() || undefined,
-      assignedUserContact: newBin.assignedUserContact.trim() || undefined,
-      updated_at: new Date().toISOString(),
-    };
+    (async () => {
+      const payload: {
+        name?: string;
+        assignedUserName?: string;
+        assignedUserContact?: string;
+        assignedUserId?: string;
+      } = {
+        name: newBin.name.trim() || undefined,
+        assignedUserName: newBin.assignedUserName || undefined,
+        assignedUserContact: newBin.assignedUserContact || undefined,
+      };
+      if (newBin.assignedUserId) payload.assignedUserId = newBin.assignedUserId;
 
-    setBins((prev) => [createdBin, ...prev]);
-    setNewBin({ name: "", assignedUserName: "", assignedUserContact: "" });
-    setShowAddBin(false);
+      try {
+        const res = await fetch('/api/admin/bins', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.message || 'Failed to save bin');
+        }
+
+        const created = (await res.json()) as BinRow;
+
+        const added: BinRow = {
+          id: created.id,
+          publicId: created.publicId,
+          name: created.name || newBin.name.trim() || 'New Bin',
+          assignedUserName: created.assignedUserName || newBin.assignedUserName || undefined,
+          assignedUserContact: created.assignedUserContact || newBin.assignedUserContact || undefined,
+          fillLevel: created.fillLevel ?? undefined,
+          status: created.status || undefined,
+          lastUpdated: created.lastUpdated,
+          updated_at: created.updated_at || created.lastUpdated || new Date().toISOString(),
+        };
+
+        setBins((prev) => [added, ...prev]);
+        setNewBin({ name: '', assignedUserName: '', assignedUserContact: '', assignedUserId: '' });
+        setShowAddBin(false);
+      } catch (err: unknown) {
+        console.error('Failed to save bin:', err);
+        setError(getErrorMessage(err, 'Failed to save bin'));
+      }
+    })();
   };
 
   return (
@@ -130,12 +208,26 @@ export default function AdminBinsPage() {
               </label>
               <label className="block">
                 <span className="text-sm text-slate-400">Assigned user</span>
-                <input
-                  value={newBin.assignedUserName}
-                  onChange={(e) => setNewBin((prev) => ({ ...prev, assignedUserName: e.target.value }))}
+                <select
+                  value={newBin.assignedUserId}
+                  onChange={(e) => {
+                    const userId = e.target.value;
+                    const u = users.find((x) => x.id === userId);
+                    setNewBin((prev) => ({
+                      ...prev,
+                      assignedUserName: u?.full_name || '',
+                      assignedUserContact: u?.phone || '',
+                      assignedUserId: userId,
+                    }));
+                  }}
                   className="mt-2 w-full rounded-md border px-3 py-2 bg-background outline-none"
                   style={{ borderColor: "var(--card-border)", backgroundColor: "var(--background)", color: "var(--text-primary)" }}
-                />
+                >
+                  <option value="">-- Unassigned --</option>
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>{u.full_name || u.id}</option>
+                  ))}
+                </select>
               </label>
               <label className="block">
                 <span className="text-sm text-slate-400">Contact</span>
@@ -155,11 +247,17 @@ export default function AdminBinsPage() {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 rounded-md bg-blue-600 text-white">
+                <button type="submit" className="px-4 py-2 rounded-md text-white bg-[var(--accent)] hover:bg-[var(--accent-hover)]">
                   Save Bin
                 </button>
               </div>
             </form>
+          </div>
+        )}
+
+        {error && (
+          <div className="mb-4 rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+            {error}
           </div>
         )}
 
@@ -191,13 +289,13 @@ export default function AdminBinsPage() {
                   <tr key={bin.id} className="border-t" style={{ borderColor: "var(--card-border)" }}>
                     <td className="px-4 py-4">
                       <div className="font-medium" style={{ color: "var(--text-primary)" }}>{bin.name}</div>
-                      <div className="text-sm text-slate-400">{bin.id}</div>
+                      <div className="text-sm text-slate-400">{bin.publicId || bin.id}</div>
                     </td>
                     <td className="px-4 py-4">{bin.assignedUserName || 'Unassigned'}</td>
-                    <td className="px-4 py-4">{bin.assignedUserContact || '—'}</td>
-                    <td className="px-4 py-4">{bin.fillLevel != null ? `${bin.fillLevel}%` : '—'}</td>
+                    <td className="px-4 py-4">{bin.assignedUserContact || '-'}</td>
+                    <td className="px-4 py-4">{bin.fillLevel != null ? `${bin.fillLevel}%` : '-'}</td>
                     <td className="px-4 py-4">{bin.status || 'Unknown'}</td>
-                    <td className="px-4 py-4">{bin.updated_at ? new Date(bin.updated_at).toLocaleString() : '—'}</td>
+                    <td className="px-4 py-4">{bin.updated_at ? new Date(bin.updated_at).toLocaleString() : '-'}</td>
                   </tr>
                 ))}
               </tbody>

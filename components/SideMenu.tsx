@@ -9,6 +9,7 @@ export default function SideMenu() {
   const items = [
     { href: "/admin/users", label: "Users" },
     { href: "/admin/bins", label: "Bins" },
+    { href: "/admin/complaints", label: "User Support" },
     { href: "/admin/analytics", label: "Analytics" },
     { href: "/admin/newsletter", label: "Newsletter" },
   ];

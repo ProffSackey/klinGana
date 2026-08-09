@@ -9,7 +9,6 @@ const requiredFields = [
   "device_uid",
   "bin_public_id",
   "fill_level",
-  "temperature",
   "humidity",
   "battery_level",
   "latitude",
@@ -33,7 +32,6 @@ export async function POST(request: NextRequest) {
   const deviceUid = String(payload.device_uid).trim();
   const binPublicId = String(payload.bin_public_id).trim();
   const fillLevel = Number(payload.fill_level);
-  const temperature = Number(payload.temperature);
   const humidity = Number(payload.humidity);
   const batteryLevel = Number(payload.battery_level);
   const latitude = Number(payload.latitude);
@@ -103,7 +101,6 @@ export async function POST(request: NextRequest) {
         latitude,
         longitude,
         fill_level: fillLevel,
-        temperature,
         humidity,
         battery_level: batteryLevel,
         status,
@@ -125,7 +122,6 @@ export async function POST(request: NextRequest) {
         latitude,
         longitude,
         fill_level: fillLevel,
-        temperature,
         humidity,
         battery_level: batteryLevel,
         status,
@@ -144,7 +140,6 @@ export async function POST(request: NextRequest) {
     device_id: deviceId,
     reported_at: reportedAt,
     fill_level: fillLevel,
-    temperature,
     humidity,
     battery_level: batteryLevel,
     latitude,

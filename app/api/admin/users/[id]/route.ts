@@ -6,6 +6,14 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const supabase = supabaseUrl && supabaseRoleKey ? createClient(supabaseUrl, supabaseRoleKey) : null;
 
+type SessionUserWithRole = {
+  role?: string;
+};
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
+}
+
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -15,7 +23,7 @@ export async function PATCH(
     const { id } = await params;
     const session = await auth();
 
-    if ((session?.user as any)?.role !== "admin") {
+    if ((session?.user as SessionUserWithRole | undefined)?.role !== "admin") {
       return NextResponse.json(
         { message: "Unauthorized - Admin access required" },
         { status: 403 }
@@ -51,10 +59,10 @@ export async function PATCH(
     }
 
     return NextResponse.json(data);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Update error:", error);
     return NextResponse.json(
-      { message: error.message || "Failed to update user" },
+      { message: getErrorMessage(error, "Failed to update user") },
       { status: 500 }
     );
   }
@@ -69,7 +77,7 @@ export async function DELETE(
     const { id } = await params;
     const session = await auth();
 
-    if ((session?.user as any)?.role !== "admin") {
+    if ((session?.user as SessionUserWithRole | undefined)?.role !== "admin") {
       return NextResponse.json(
         { message: "Unauthorized - Admin access required" },
         { status: 403 }
@@ -80,20 +88,17 @@ export async function DELETE(
       return NextResponse.json({ message: "Supabase is not configured" }, { status: 500 });
     }
 
-    const { error } = await supabase
-      .from('profiles')
-      .delete()
-      .eq('id', id);
+    const { error } = await supabase.auth.admin.deleteUser(id);
 
     if (error) {
       return NextResponse.json({ message: error.message }, { status: 500 });
     }
 
     return NextResponse.json({ message: "User deleted successfully" });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Delete error:", error);
     return NextResponse.json(
-      { message: error.message || "Failed to delete user" },
+      { message: getErrorMessage(error, "Failed to delete user") },
       { status: 500 }
     );
   }

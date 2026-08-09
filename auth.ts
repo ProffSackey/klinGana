@@ -8,6 +8,34 @@ const supabaseRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const supabase = supabaseUrl && supabaseRoleKey ? createClient(supabaseUrl, supabaseRoleKey) : null;
 
+async function getUserRole(userId: string, fallback = "user") {
+  if (!supabase) return fallback;
+
+  const { data: profileData, error: profileError } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", userId)
+    .single();
+
+  if (profileError && profileError.code !== "PGRST116") {
+    throw new Error(profileError.message);
+  }
+
+  if (profileData?.role) {
+    return profileData.role;
+  }
+
+  const { data: authUserData, error: authUserError } = await supabase.auth.admin.getUserById(userId);
+
+  if (authUserError) {
+    console.warn("Unable to refresh user role:", authUserError.message);
+    return fallback;
+  }
+
+  const role = authUserData.user?.app_metadata?.role;
+  return typeof role === "string" ? role : fallback;
+}
+
 export const authOptions: AuthOptions = {
   providers: [
     CredentialsProvider({
@@ -31,23 +59,13 @@ export const authOptions: AuthOptions = {
         });
 
         if (error || !data?.user) {
-          throw new Error("Invalid email or password");
+          throw new Error(error?.message || "Invalid email or password");
         }
 
         const user = data.user;
         const name = user.user_metadata?.full_name || user.user_metadata?.name || user.email || "User";
 
-        const { data: profileData, error: profileError } = await supabase
-          .from("profiles")
-          .select("role")
-          .eq("id", user.id)
-          .single();
-
-        if (profileError && profileError.code !== "PGRST116") {
-          throw new Error(profileError.message);
-        }
-
-        const role = profileData?.role || user.app_metadata?.role || "user";
+        const role = await getUserRole(user.id, user.app_metadata?.role || "user");
 
         return {
           id: user.id,
@@ -72,6 +90,11 @@ export const authOptions: AuthOptions = {
       if (user) {
         token.id = user.id;
         token.role = user.role;
+      } else if (typeof token.id === "string") {
+        token.role = await getUserRole(
+          token.id,
+          typeof token.role === "string" ? token.role : "user"
+        );
       }
       return token;
     },

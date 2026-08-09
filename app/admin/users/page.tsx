@@ -7,8 +7,20 @@ interface UserRow {
   id: string;
   email: string;
   name?: string;
+  full_name?: string;
+  phone?: string;
   role?: string;
   created_at?: string;
+  binCodes?: string[];
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
+}
+
+async function getApiErrorMessage(res: Response, fallback: string) {
+  const data = (await res.json().catch(() => null)) as { message?: string } | null;
+  return data?.message || fallback;
 }
 
 export default function AdminUsersPage() {
@@ -16,11 +28,12 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [sortKey, setSortKey] = useState<keyof UserRow | null>("created_at");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [sortKey] = useState<keyof UserRow | null>("created_at");
+  const [sortDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const [showAddUser, setShowAddUser] = useState(false);
-  const [newUser, setNewUser] = useState({ name: "", email: "", role: "user" });
+  const [newUser, setNewUser] = useState({ name: "", email: "", phone: "", role: "user", password: "" });
+  const [savingUser, setSavingUser] = useState(false);
   const perPage = 12;
 
   useEffect(() => {
@@ -32,11 +45,13 @@ export default function AdminUsersPage() {
     setError(null);
     try {
       const res = await fetch("/api/admin/users");
-      if (!res.ok) throw new Error("Failed to load users");
-      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(await getApiErrorMessage(res, "Failed to load users"));
+      }
+      const data = (await res.json()) as { users?: UserRow[] };
       setUsers(data.users || []);
-    } catch (err: any) {
-      setError(err.message || "Unknown error");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Unknown error"));
     } finally {
       setLoading(false);
     }
@@ -44,7 +59,7 @@ export default function AdminUsersPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let out = users.filter((u) => !q || (u.email || "").toLowerCase().includes(q) || (u.name || "").toLowerCase().includes(q));
+    let out = users.filter((u) => !q || (u.email || "").toLowerCase().includes(q) || (u.name || "").toLowerCase().includes(q) || (u.phone || "").toLowerCase().includes(q) || (u.binCodes || []).some((code) => code.toLowerCase().includes(q)));
     if (sortKey) {
       out = out.sort((a, b) => {
         const A = (a[sortKey] || "") as string;
@@ -60,19 +75,59 @@ export default function AdminUsersPage() {
   const pages = Math.max(1, Math.ceil(total / perPage));
   const pageItems = filtered.slice((page - 1) * perPage, page * perPage);
 
-  const handleAddUser = (e: FormEvent<HTMLFormElement>) => {
+  const handleAddUser = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const createdUser: UserRow = {
-      id: `user-${Date.now()}`,
-      name: newUser.name.trim() || "New User",
-      email: newUser.email.trim() || "no-reply@example.com",
-      role: newUser.role || "user",
-      created_at: new Date().toISOString(),
-    };
 
-    setUsers((prev) => [createdUser, ...prev]);
-    setNewUser({ name: "", email: "", role: "user" });
-    setShowAddUser(false);
+    setSavingUser(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newUser.name.trim(),
+          email: newUser.email.trim(),
+          phone: newUser.phone.trim(),
+          role: newUser.role,
+          password: newUser.password,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || "Failed to save user");
+      }
+
+      const data = (await res.json()) as { user: UserRow };
+      setUsers((prev) => [data.user, ...prev]);
+      setNewUser({ name: "", email: "", phone: "", role: "user", password: "" });
+      setShowAddUser(false);
+      setPage(1);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Failed to save user"));
+    } finally {
+      setSavingUser(false);
+    }
+  };
+
+  const handleDeleteUser = async (id: string) => {
+    if (!confirm('Delete this user? This cannot be undone.')) return;
+
+    setError(null);
+
+    try {
+      const res = await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || "Failed to delete user");
+      }
+
+      setUsers((prev) => prev.filter((u) => u.id !== id));
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Failed to delete user"));
+    }
   };
 
   return (
@@ -138,6 +193,28 @@ export default function AdminUsersPage() {
                   style={{ borderColor: "var(--card-border)", backgroundColor: "var(--background)", color: "var(--text-primary)" }}
                 />
               </label>
+              <label className="block">
+                <span className="text-sm text-slate-400">Phone</span>
+                <input
+                  type="tel"
+                  value={newUser.phone}
+                  onChange={(e) => setNewUser((prev) => ({ ...prev, phone: e.target.value }))}
+                  className="mt-2 w-full rounded-md border px-3 py-2 bg-background outline-none"
+                  style={{ borderColor: "var(--card-border)", backgroundColor: "var(--background)", color: "var(--text-primary)" }}
+                />
+              </label>
+              <label className="block">
+                <span className="text-sm text-slate-400">Temporary password</span>
+                <input
+                  required
+                  minLength={6}
+                  type="password"
+                  value={newUser.password}
+                  onChange={(e) => setNewUser((prev) => ({ ...prev, password: e.target.value }))}
+                  className="mt-2 w-full rounded-md border px-3 py-2 bg-background outline-none"
+                  style={{ borderColor: "var(--card-border)", backgroundColor: "var(--background)", color: "var(--text-primary)" }}
+                />
+              </label>
               <label className="block sm:col-span-2">
                 <span className="text-sm text-slate-400">Role</span>
                 <select
@@ -154,16 +231,23 @@ export default function AdminUsersPage() {
                 <button
                   type="button"
                   onClick={() => setShowAddUser(false)}
+                  disabled={savingUser}
                   className="px-4 py-2 rounded-md border"
                   style={{ borderColor: "var(--card-border)" }}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 rounded-md bg-green-500 text-white">
-                  Save User
+                <button type="submit" disabled={savingUser} className="px-4 py-2 rounded-md bg-green-500 text-white disabled:opacity-60">
+                  {savingUser ? "Saving..." : "Save User"}
                 </button>
               </div>
             </form>
+          </div>
+        )}
+
+        {error && (
+          <div className="mb-4 rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+            {error}
           </div>
         )}
 
@@ -174,7 +258,9 @@ export default function AdminUsersPage() {
               <tr className="text-sm text-slate-400">
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Email</th>
+                <th className="px-4 py-3">Phone</th>
                 <th className="px-4 py-3">Role</th>
+                <th className="px-4 py-3">Bin Code</th>
                 <th className="px-4 py-3">Created</th>
                 <th className="px-4 py-3">Actions</th>
               </tr>
@@ -182,27 +268,32 @@ export default function AdminUsersPage() {
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center">Loading users...</td>
+                  <td colSpan={7} className="px-4 py-6 text-center">Loading users...</td>
                 </tr>
               )}
               {!loading && pageItems.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center">No users found.</td>
+                  <td colSpan={7} className="px-4 py-6 text-center">No users found.</td>
                 </tr>
               )}
               {pageItems.map((u) => (
                 <tr key={u.id} className="border-t" style={{ borderColor: "var(--card-border)" }}>
                   <td className="px-4 py-4">
-                    <div className="font-medium" style={{ color: "var(--text-primary)" }}>{u.name || '—'}</div>
-                    <div className="text-sm text-slate-400">{u.id}</div>
+                    <div className="font-medium" style={{ color: "var(--text-primary)" }}>{u.name || '-'}</div>
                   </td>
                   <td className="px-4 py-4">{u.email}</td>
+                  <td className="px-4 py-4">{u.phone || '-'}</td>
                   <td className="px-4 py-4">{u.role || 'user'}</td>
-                  <td className="px-4 py-4">{u.created_at ? new Date(u.created_at).toLocaleString() : '—'}</td>
+                  <td className="px-4 py-4 text-sm text-slate-400">
+                    {(u.binCodes && u.binCodes.length > 0)
+                      ? u.binCodes.join(', ')
+                      : 'Unassigned'}
+                  </td>
+                  <td className="px-4 py-4">{u.created_at ? new Date(u.created_at).toLocaleString() : '-'}</td>
                   <td className="px-4 py-4">
                     <div className="flex gap-2">
                       <button className="px-3 py-1 rounded-md border text-sm" style={{ borderColor: "var(--card-border)" }}>Edit</button>
-                      <button className="px-3 py-1 rounded-md bg-red-500 text-white text-sm">Delete</button>
+                      <button onClick={() => handleDeleteUser(u.id)} className="px-3 py-1 rounded-md bg-red-500 text-white text-sm">Delete</button>
                     </div>
                   </td>
                 </tr>
