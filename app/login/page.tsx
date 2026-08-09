@@ -5,6 +5,22 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSession, signIn } from "next-auth/react";
 
+function getLoginErrorMessage(value: string | null | undefined) {
+  if (!value || value === "undefined" || value === "null") {
+    return "Sign in failed. Please check the production environment variables and try again.";
+  }
+
+  if (value === "Configuration") {
+    return "Authentication is not configured correctly. Please verify NEXTAUTH_SECRET, NEXTAUTH_URL, and Supabase environment variables in Vercel.";
+  }
+
+  if (value === "CredentialsSignin") {
+    return "Invalid email or password.";
+  }
+
+  return value;
+}
+
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -19,12 +35,7 @@ function LoginContent() {
     const authError = searchParams?.get("error");
     const authDesc = searchParams?.get("error_description");
     if (authError) {
-      setError(
-        authDesc ||
-          (authError === "Configuration"
-            ? "Authentication is not configured correctly. Please verify NEXTAUTH_SECRET and provider settings."
-            : authError)
-      );
+      setError(getLoginErrorMessage(authDesc || authError));
     }
   }, [searchParams]);
 
@@ -49,7 +60,7 @@ function LoginContent() {
       });
 
       if (result?.error) {
-        setError(result.error || "Invalid credentials");
+        setError(getLoginErrorMessage(result.error));
         return;
       }
 

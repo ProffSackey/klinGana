@@ -5,6 +5,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSession, signIn } from "next-auth/react";
 
+function getLoginErrorMessage(value: string | null | undefined) {
+  if (!value || value === "undefined" || value === "null") {
+    return "Sign in failed. Please check the production environment variables and try again.";
+  }
+
+  if (value === "Configuration") {
+    return "Authentication is not configured correctly. Please verify NEXTAUTH_SECRET, NEXTAUTH_URL, and Supabase environment variables in Vercel.";
+  }
+
+  if (value === "CredentialsSignin") {
+    return "Invalid email or password.";
+  }
+
+  return value;
+}
+
 export default function AdminLoginPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -34,7 +50,7 @@ export default function AdminLoginPage() {
       });
 
       if (result?.error) {
-        setError(result.error || "Invalid credentials");
+        setError(getLoginErrorMessage(result.error));
         return;
       }
 
